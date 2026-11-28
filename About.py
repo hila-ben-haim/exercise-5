@@ -22,12 +22,18 @@ class AboutWindow(QWidget):
         self.linkedin_link.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.linkedin_link.setOpenExternalLinks(True)
 
-        self.github_link = QLabel()
+        self.github_link = QLabel('<a href="https://github.com/hila-ben-haim/exercise-5">Project GitHub</a>')
         self.github_link.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.github_link.setOpenExternalLinks(True)
         
-        self.my_picture = QLabel(self)
-        self.my_picture.setGeometry(20, 110, 200, 200)
+        self.my_picture = QLabel()
+        self.my_picture.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        image_path = Path(__file__).with_name("Stich.JPG")
+        image = QPixmap(str(image_path)).scaled(200, 200, Qt.AspectRatioMode.KeepAspectRatio,Qt.TransformationMode.SmoothTransformation,)
         
-        image = QPixmap('Stich.JPG').scaled(200, 200)
         self.my_picture.setPixmap(image)
+
+        self.layout.addWidget(self.my_name)
+        self.layout.addWidget(self.github_link)
+        self.layout.addWidget(self.linkedin_link)
+        self.layout.addWidget(self.my_picture)
