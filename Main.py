@@ -1,6 +1,9 @@
 from pathlib import Path
 import sys
 
+from About import AboutWindow
+from Graph import GraphWindow
+
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QApplication,
@@ -8,7 +11,6 @@ from PySide6.QtWidgets import (
     QDoubleSpinBox,
     QFrame,
     QGridLayout,
-    QHBoxLayout,
     QLabel,
     QPushButton,
     QSlider,
@@ -22,10 +24,12 @@ class HeatTransfer(QWidget):
     def __init__(self) -> None:
         super().__init__()
         self.setupUI()
+        self.graph_window: GraphWindow | None = None
+        self.about_window: AboutWindow | None = None
 
     def setupUI(self) -> None:
         self.setWindowTitle("Heat Transfer")
-
+        
         layout = QGridLayout(self)
         layout.setContentsMargins(10, 20, 10, 20)
         layout.setHorizontalSpacing(0)
@@ -209,10 +213,16 @@ class HeatTransfer(QWidget):
         pass
 
     def on_graphs_clicked(self) -> None:
-        pass
+        if self.graph_window is None:
+            self.graph_window = GraphWindow(self)
+        self.graph_window.show()
+        self.graph_window.raise_()
 
     def on_about_clicked(self) -> None:
-         pass
+        if self.about_window is None:
+            self.about_window = AboutWindow()
+        self.about_window.show()
+        self.about_window.raise_()
 
 if __name__ == "__main__":
     app = QApplication(sys.argv)
