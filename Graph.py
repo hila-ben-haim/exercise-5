@@ -1,9 +1,18 @@
 import csv
+import os
 
 from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
 from matplotlib.figure import Figure
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import (QComboBox,QFileDialog,QHBoxLayout,QPushButton,QVBoxLayout, QWidget)    
+from PySide6.QtWidgets import (
+    QComboBox,
+    QFileDialog,
+    QHBoxLayout,
+    QPushButton,
+    QVBoxLayout,
+    QWidget,
+)
+
 
 class GraphWindow(QWidget):
     def __init__(self, main_window: QWidget) -> None:
@@ -18,7 +27,7 @@ class GraphWindow(QWidget):
         main_layout.setContentsMargins(16, 16, 16, 16)
         main_layout.setSpacing(16)
 
-        self.figure = Figure(figsize=(4.5, 3.5), facecolor="#f0f0f0")
+        self.figure = Figure(figsize=(4.5, 3.5), facecolor="#f3f4f6")
         self.canvas = FigureCanvasQTAgg(self.figure)
         self.ax = self.figure.add_subplot(111)
         self._reset_axes()
@@ -63,11 +72,18 @@ class GraphWindow(QWidget):
 
         selected = self.body_combo.currentText()
         if selected == "Body 1":
-            temps = self.main_window.left_temp_history
+            temps = self.main_window.body1_temp_history
+            color = "red"
         else:
-            temps = self.main_window.right_temp_history
+            temps = self.main_window.body2_temp_history
+            color = "blue"
 
-        self.ax.plot(times, temps, label=selected)
+        for line in list(self.ax.lines):
+            if line.get_label() == selected:
+                line.remove()
+
+        self.ax.plot(times, temps, color=color, linewidth=2, label=selected)
+        self.ax.set_xlim(0.0, max(times) if max(times) > 0 else 1.0)
         self.ax.legend()
         self.figure.tight_layout()
         self.canvas.draw()
@@ -80,15 +96,26 @@ class GraphWindow(QWidget):
         times = getattr(self.main_window, "time_history", [])
         if not times:
             return
-        file_path, _ = QFileDialog.getSaveFileName(self, "Export Simulation Data", "heat_transfer_data.csv", "CSV Files")
+
+        file_path, _ = QFileDialog.getSaveFileName(
+            self,
+            "Export Simulation Data",
+            "heat_transfer_data.csv",
+            "CSV Files (*.csv)",
+        )
         if not file_path:
             return
 
         with open(file_path, mode="w", newline="", encoding="utf-8") as file:
             writer = csv.writer(file)
-            writer.writerow(["Time (s)", "Body 1 Temperature (°C)", "Body 2 Temperature (°C)"])
-            for t, t1, t2 in zip(times,self.main_window.left_temp_history,self.main_window.right_temp_history):
+            writer.writerow(
+                ["Time (s)", "Body 1 Temperature (°C)", "Body 2 Temperature (°C)"]
+            )
+            for t, t1, t2 in zip(
+                times,
+                self.main_window.body1_temp_history,
+                self.main_window.body2_temp_history,
+            ):
                 writer.writerow([t, round(t1, 4), round(t2, 4)])
 
-
-        
+        os.startfile(file_path)

@@ -2,8 +2,8 @@ from pathlib import Path
 import sys
 
 from About import AboutWindow
-from Graph import GraphWindow
 from Body import Body
+from Graph import GraphWindow
 
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import (
@@ -25,16 +25,17 @@ class HeatTransfer(QWidget):
     def __init__(self) -> None:
         super().__init__()
         self.setupUI()
-        self.graph_window: GraphWindow = None 
-        self.about_window: AboutWindow = None
+        self.graph_window = None
+        self.about_window = None
 
         self.dt = 0.1
-        self.elapsed_time = 0.0
-        self.left_body_1: Body = None
-        self.right_body_2:Body= None
-        self.time_history: list [float]= []
-        self.left_temp_history: list[float] = []
-        self.right_temp_history: list[float] = []
+        self.counter = 0
+        self.body_1 = None
+        self.body_2 = None
+
+        self.time_history = []
+        self.body1_temp_history = []
+        self.body2_temp_history = []
 
         self.timer = QTimer(self)
         self.timer.setInterval(int(self.dt * 1000))
@@ -42,12 +43,14 @@ class HeatTransfer(QWidget):
 
     def setupUI(self) -> None:
         self.setWindowTitle("Heat Transfer")
-        
+        self.setMinimumWidth(820)
+
         layout = QGridLayout(self)
-        layout.setContentsMargins(10, 20, 10, 20)
-        layout.setHorizontalSpacing(0)
+        layout.setContentsMargins(24, 20, 24, 20)
+        layout.setHorizontalSpacing(12)
         layout.setVerticalSpacing(18)
         layout.setColumnStretch(2, 1)
+        layout.setColumnStretch(3, 1)
 
         conductivity_label = QLabel("Conductivity")
         self.conductivity_spinbox = self._double_spinbox(
@@ -55,12 +58,14 @@ class HeatTransfer(QWidget):
         )
         conductivity_layout = QVBoxLayout()
         conductivity_layout.setContentsMargins(0, 0, 0, 0)
-        conductivity_layout.setSpacing(4)
-        conductivity_layout.addStretch (1)
+        conductivity_layout.setSpacing(6)
+        conductivity_layout.addStretch(1)
         conductivity_layout.addWidget(
             conductivity_label, alignment=Qt.AlignmentFlag.AlignCenter
         )
-        conductivity_layout.addWidget(self.conductivity_spinbox, alignment=Qt.AlignmentFlag.AlignCenter)
+        conductivity_layout.addWidget(
+            self.conductivity_spinbox, alignment=Qt.AlignmentFlag.AlignCenter
+        )
         conductivity_layout.addSpacing(8)
 
         self.left_slider = self._slider()
@@ -78,8 +83,8 @@ class HeatTransfer(QWidget):
             minimum=0, maximum=200, value=0, suffix=" °C", read_only=True
         )
 
-        self.left_body = self._body_rectangle ()
-        self.right_body = self._body_rectangle ()
+        self.left_body = self._body_rectangle()
+        self.right_body = self._body_rectangle()
 
         layout.addWidget(self.left_slider, 1, 0, alignment=Qt.AlignmentFlag.AlignRight)
         layout.addWidget(self.left_body, 1, 1)
@@ -90,7 +95,7 @@ class HeatTransfer(QWidget):
         connector.setObjectName("connector")
         connector.setFixedHeight(26)
         conductivity_layout.addWidget(connector)
-        conductivity_layout.addStretch (2)
+        conductivity_layout.addStretch(2)
         layout.addLayout(conductivity_layout, 1, 2, 1, 2)
 
         left_values = self._values_layout(
@@ -104,7 +109,7 @@ class HeatTransfer(QWidget):
             "right",
         )
         layout.addLayout(left_values, 2, 0, 1, 2)
-        layout.addLayout(right_values, 2, 3, 1, 2)
+        layout.addLayout(right_values, 2, 4, 1, 2)
 
         self.start_button = QPushButton("Start")
         self.start_button.setCheckable(True)
@@ -116,7 +121,7 @@ class HeatTransfer(QWidget):
         buttons_layout.addWidget(self.start_button)
         buttons_layout.addWidget(self.graphs_button)
         buttons_layout.addWidget(self.about_button)
-        layout.addLayout(buttons_layout, 2, 2, alignment=Qt.AlignmentFlag.AlignCenter)
+        layout.addLayout(buttons_layout, 2, 2, 1, 2, alignment=Qt.AlignmentFlag.AlignCenter)
 
         self.left_slider.valueChanged.connect(self._sync_left_temperature)
         self.left_slider.valueChanged.connect(self.on_left_slider_changed)
@@ -126,6 +131,7 @@ class HeatTransfer(QWidget):
         self.graphs_button.clicked.connect(self.on_graphs_clicked)
         self.about_button.clicked.connect(self.on_about_clicked)
 
+        self.left_slider.setValue(200)
 
     @staticmethod
     def _slider() -> QSlider:
@@ -158,7 +164,10 @@ class HeatTransfer(QWidget):
         spinbox.setValue(value)
         spinbox.setSuffix(suffix)
         spinbox.setReadOnly(read_only)
-        spinbox.setMinimumWidth(145)
+        spinbox.setFixedWidth(135)
+        spinbox.setFixedHeight(28)
+        if read_only:
+            spinbox.setObjectName("readonlyBox")
         return spinbox
 
     @staticmethod
@@ -176,7 +185,10 @@ class HeatTransfer(QWidget):
         spinbox.setValue(value)
         spinbox.setSuffix(suffix)
         spinbox.setReadOnly(read_only)
-        spinbox.setMinimumWidth(145)
+        spinbox.setFixedWidth(135)
+        spinbox.setFixedHeight(28)
+        if read_only:
+            spinbox.setObjectName("readonlyBox")
         return spinbox
 
     def _values_layout(
@@ -195,7 +207,7 @@ class HeatTransfer(QWidget):
         setattr(self, f"{side}_heat_capacity", heat_capacity)
 
         values = QGridLayout()
-        values.setHorizontalSpacing(12)
+        values.setHorizontalSpacing(10)
         values.setVerticalSpacing(8)
         rows = (
             ("Slider Temp.", slider_temperature),
@@ -227,20 +239,20 @@ class HeatTransfer(QWidget):
             self.start_button.setText("Stop")
             self._set_inputs_enabled(False)
 
-            time1 = self.left_exact_temp.value()
-            time2 = self.right_exact_temp.value()
-            mass1 = self.left_mass.value()
-            mass2 = self.left_mass.value()
-            capacity1 = self.left_heat_capacity.value()
-            capacity2 = self.right_heat_capacity.value()
+            t1 = self.left_exact_temp.value()
+            t2 = self.right_exact_temp.value()
+            m1 = self.left_mass.value()
+            m2 = self.right_mass.value()
+            c1 = self.left_heat_capacity.value()
+            c2 = self.right_heat_capacity.value()
 
-            self.left_body_1 = Body(mass1, capacity1, time1)
-            self.left_body_2 = Body(mass2, capacity2, time2)
+            self.body_1 = Body(m1, c1, t1)
+            self.body_2 = Body(m2, c2, t2)
 
-            self.elapsed_time = 0.0
+            self.counter = 0
             self.time_history = [0.0]
-            self.left_temp_history = [time1]
-            self.right_temp_history = [time2]
+            self.body1_temp_history = [t1]
+            self.body2_temp_history = [t2]
 
             self.timer.start()
         else:
@@ -248,27 +260,52 @@ class HeatTransfer(QWidget):
             self.timer.stop()
             self._set_inputs_enabled(True)
 
-    def on_timer_tick(self):
-        if self.left_body_obj is None or self.right_body_obj is None:
+    def on_timer_tick(self) -> None:
+        if self.body_1 is None or self.body_2 is None:
             return
 
-        k = self.conductivity_spinbox.value()
-        time1 = self.left_body_obj.temperature
-        time2 = self.right_body_obj.temperature
+        sigma = self.conductivity_spinbox.value()
+        t1 = self.body_1.temperature
+        t2 = self.body_2.temperature
 
-        delta_q = k * (time1 - time2) * self.dt
-        new_time1 = self.left_body_1.add_heat(-delta_q)
-        new_time2 = self.right_body_2.add_heat(delta_q)
+        i1 = sigma * (t2 - t1)
+        i2 = sigma * (t1 - t2)
 
-        self.elapsed_time = round(self.elapsed_time + self.dt, 2)
-        self.time_history.append(self.elapsed_time)
-        self.left_temp_history.append(new_time1)
-        self.right_temp_history.append(new_time2)
+        delta_q1 = i1 * self.dt
+        delta_q2 = i2 * self.dt
 
-        self._update_body_ui(self.left_slider, self.left_slider_temp, self.left_exact_temp, self.left_body, new_time1)
-        self._update_body_ui(self.right_slider, self.right_slider_temp, self.right_exact_temp, self.right_body, new_time2)
+        new_t1 = self.body_1.add_heat(delta_q1)
+        new_t2 = self.body_2.add_heat(delta_q2)
 
-    def _update_body_ui(self, slider: QSlider,slider_temp: QSpinBox,exact_temp: QDoubleSpinBox,body_frame: QFrame,temp: float,):
+        self.counter += 1
+        current_time = round(self.counter * self.dt, 2)
+        self.time_history.append(current_time)
+        self.body1_temp_history.append(new_t1)
+        self.body2_temp_history.append(new_t2)
+
+        self._update_body_ui(
+            self.left_slider,
+            self.left_slider_temp,
+            self.left_exact_temp,
+            self.left_body,
+            new_t1,
+        )
+        self._update_body_ui(
+            self.right_slider,
+            self.right_slider_temp,
+            self.right_exact_temp,
+            self.right_body,
+            new_t2,
+        )
+
+    def _update_body_ui(
+        self,
+        slider: QSlider,
+        slider_temp: QSpinBox,
+        exact_temp: QDoubleSpinBox,
+        body_frame: QFrame,
+        temp: float,
+    ) -> None:
         clamped_int = max(0, min(200, round(temp)))
         slider.blockSignals(True)
         slider.setValue(clamped_int)
@@ -277,6 +314,23 @@ class HeatTransfer(QWidget):
         slider_temp.setValue(clamped_int)
         exact_temp.setValue(temp)
         self._update_body_color(body_frame, temp)
+
+    @staticmethod
+    def _update_body_color(body_frame: QFrame, temp: float) -> None:
+        ratio = max(0.0, min(1.0, temp / 200.0))
+        red = int(ratio * 255)
+        body_frame.setStyleSheet(
+            f"background-color: rgb({red}, 0, 0); border-radius: 12px;"
+        )
+
+    def _set_inputs_enabled(self, enabled: bool) -> None:
+        self.left_slider.setEnabled(enabled)
+        self.right_slider.setEnabled(enabled)
+        self.left_mass.setEnabled(enabled)
+        self.right_mass.setEnabled(enabled)
+        self.left_heat_capacity.setEnabled(enabled)
+        self.right_heat_capacity.setEnabled(enabled)
+        self.conductivity_spinbox.setEnabled(enabled)
 
     def on_graphs_clicked(self) -> None:
         if self.graph_window is None:
@@ -290,27 +344,12 @@ class HeatTransfer(QWidget):
         self.about_window.show()
         self.about_window.raise_()
 
-    @staticmethod
-    def _update_body_color(body_frame: QFrame, temp: float):
-        ratio = max(0.0, min(1.0, temp / 200.0))
-        red = int(ratio * 255)
-        body_frame.setStyleSheet(f"background-color: rgb({red}, 0, 0); border-radius: 12px;")
-
-    def _set_inputs_enabled(self, enabled: bool):
-        self.left_slider.setEnabled(enabled)
-        self.right_slider.setEnabled(enabled)
-        self.left_mass.setEnabled(enabled)
-        self.right_mass.setEnabled(enabled)
-        self.left_heat_capacity.setEnabled(enabled)
-        self.right_heat_capacity.setEnabled(enabled)
-        self.conductivity_spinbox.setEnabled(enabled)
-
 
 if __name__ == "__main__":
     app = QApplication(sys.argv)
-    app.setStyleSheet(
-        Path(__file__).with_name("style.css").read_text(encoding="utf-8")
-    )
+    style_path = Path(__file__).with_name("style.css")
+    if style_path.exists():
+        app.setStyleSheet(style_path.read_text(encoding="utf-8"))
     window = HeatTransfer()
     window.show()
     sys.exit(app.exec())
