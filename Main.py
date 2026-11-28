@@ -9,6 +9,8 @@ from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import (
     QApplication,
     QAbstractSpinBox,
+    QCheckBox,
+    QComboBox,
     QDoubleSpinBox,
     QFrame,
     QGridLayout,
@@ -19,6 +21,15 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
+
+MATERIALS = {
+    "Custom": None,
+    "Copper (Cu)": 0.39,
+    "Aluminum (Al)": 0.90,
+    "Iron (Fe)": 0.45,
+    "Glass": 0.84,
+    "Water (H₂O)": 4.18,
+}
 
 
 class HeatTransfer(QWidget):
@@ -43,12 +54,12 @@ class HeatTransfer(QWidget):
 
     def setupUI(self) -> None:
         self.setWindowTitle("Heat Transfer")
-        self.setMinimumWidth(820)
+        self.setMinimumWidth(880)
 
         layout = QGridLayout(self)
         layout.setContentsMargins(24, 20, 24, 20)
-        layout.setHorizontalSpacing(12)
-        layout.setVerticalSpacing(18)
+        layout.setHorizontalSpacing(14)
+        layout.setVerticalSpacing(16)
         layout.setColumnStretch(2, 1)
         layout.setColumnStretch(3, 1)
 
@@ -56,10 +67,17 @@ class HeatTransfer(QWidget):
         self.conductivity_spinbox = self._double_spinbox(
             minimum=0.01, maximum=1_000_000, value=1.00, suffix=" J/s°C"
         )
+        self.status_label = QLabel("Ready  |  t = 0.0 s")
+        self.status_label.setObjectName("statusLabel")
+
         conductivity_layout = QVBoxLayout()
         conductivity_layout.setContentsMargins(0, 0, 0, 0)
         conductivity_layout.setSpacing(6)
         conductivity_layout.addStretch(1)
+        conductivity_layout.addWidget(
+            self.status_label, alignment=Qt.AlignmentFlag.AlignCenter
+        )
+        conductivity_layout.addSpacing(6)
         conductivity_layout.addWidget(
             conductivity_label, alignment=Qt.AlignmentFlag.AlignCenter
         )
@@ -91,10 +109,10 @@ class HeatTransfer(QWidget):
         layout.addWidget(self.right_body, 1, 4)
         layout.addWidget(self.right_slider, 1, 5, alignment=Qt.AlignmentFlag.AlignLeft)
 
-        connector = QFrame()
-        connector.setObjectName("connector")
-        connector.setFixedHeight(26)
-        conductivity_layout.addWidget(connector)
+        self.connector = QFrame()
+        self.connector.setObjectName("connector")
+        self.connector.setFixedHeight(26)
+        conductivity_layout.addWidget(self.connector)
         conductivity_layout.addStretch(2)
         layout.addLayout(conductivity_layout, 1, 2, 1, 2)
 
@@ -111,6 +129,9 @@ class HeatTransfer(QWidget):
         layout.addLayout(left_values, 2, 0, 1, 2)
         layout.addLayout(right_values, 2, 4, 1, 2)
 
+        self.auto_stop_checkbox = QCheckBox("Auto-stop at equilibrium")
+        self.auto_stop_checkbox.setChecked(True)
+
         self.start_button = QPushButton("Start")
         self.start_button.setCheckable(True)
         self.graphs_button = QPushButton("Graphs")
@@ -118,10 +139,15 @@ class HeatTransfer(QWidget):
 
         buttons_layout = QVBoxLayout()
         buttons_layout.setSpacing(10)
+        buttons_layout.addWidget(
+            self.auto_stop_checkbox, alignment=Qt.AlignmentFlag.AlignCenter
+        )
         buttons_layout.addWidget(self.start_button)
         buttons_layout.addWidget(self.graphs_button)
         buttons_layout.addWidget(self.about_button)
-        layout.addLayout(buttons_layout, 2, 2, 1, 2, alignment=Qt.AlignmentFlag.AlignCenter)
+        layout.addLayout(
+            buttons_layout, 2, 2, 1, 2, alignment=Qt.AlignmentFlag.AlignCenter
+        )
 
         self.left_slider.valueChanged.connect(self._sync_left_temperature)
         self.left_slider.valueChanged.connect(self.on_left_slider_changed)
@@ -132,6 +158,7 @@ class HeatTransfer(QWidget):
         self.about_button.clicked.connect(self.on_about_clicked)
 
         self.left_slider.setValue(200)
+        self._update_connector_gradient()
 
     @staticmethod
     def _slider() -> QSlider:
@@ -197,28 +224,62 @@ class HeatTransfer(QWidget):
         exact_temperature: QDoubleSpinBox,
         side: str,
     ) -> QGridLayout:
+        material_combo = QComboBox()
+        material_combo.addItems(list(MATERIALS.keys()))
+        material_combo.setFixedWidth(135)
+        material_combo.setFixedHeight(28)
+
         mass = self._double_spinbox(
             minimum=0.01, maximum=1_000_000, value=10.00, suffix=" kg"
         )
         heat_capacity = self._double_spinbox(
             minimum=0.01, maximum=1_000_000, value=0.40, suffix=" J/kg°C"
         )
+        heater = self._double_spinbox(
+            minimum=-100_000, maximum=100_000, value=0.00, suffix=" W"
+        )
+
+        setattr(self, f"{side}_material", material_combo)
         setattr(self, f"{side}_mass", mass)
         setattr(self, f"{side}_heat_capacity", heat_capacity)
+        setattr(self, f"{side}_heater", heater)
+
+        material_combo.currentTextChanged.connect(
+            lambda name, s=side: self._on_material_changed(s, name)
+        )
+        heat_capacity.valueChanged.connect(
+            lambda _val, s=side: self._on_manual_hcap_changed(s)
+        )
 
         values = QGridLayout()
         values.setHorizontalSpacing(10)
         values.setVerticalSpacing(8)
         rows = (
+            ("Material", material_combo),
             ("Slider Temp.", slider_temperature),
             ("Exact Temp.", exact_temperature),
             ("Mass", mass),
             ("H. Cap.", heat_capacity),
+            ("Heater", heater),
         )
-        for row, (label, spinbox) in enumerate(rows):
+        for row, (label, widget) in enumerate(rows):
             values.addWidget(QLabel(label), row, 0)
-            values.addWidget(spinbox, row, 1)
+            values.addWidget(widget, row, 1)
         return values
+
+    def _on_material_changed(self, side: str, material_name: str) -> None:
+        hcap_val = MATERIALS.get(material_name)
+        if hcap_val is not None:
+            hcap_box: QDoubleSpinBox = getattr(self, f"{side}_heat_capacity")
+            hcap_box.blockSignals(True)
+            hcap_box.setValue(hcap_val)
+            hcap_box.blockSignals(False)
+
+    def _on_manual_hcap_changed(self, side: str) -> None:
+        combo: QComboBox = getattr(self, f"{side}_material")
+        combo.blockSignals(True)
+        combo.setCurrentText("Custom")
+        combo.blockSignals(False)
 
     def _sync_left_temperature(self, value: int) -> None:
         self.left_slider_temp.setValue(value)
@@ -230,9 +291,11 @@ class HeatTransfer(QWidget):
 
     def on_left_slider_changed(self, value: int) -> None:
         self._update_body_color(self.left_body, float(value))
+        self._update_connector_gradient()
 
     def on_right_slider_changed(self, value: int) -> None:
         self._update_body_color(self.right_body, float(value))
+        self._update_connector_gradient()
 
     def on_start_toggled(self, checked: bool) -> None:
         if checked:
@@ -253,29 +316,38 @@ class HeatTransfer(QWidget):
             self.time_history = [0.0]
             self.body1_temp_history = [t1]
             self.body2_temp_history = [t2]
+            self.status_label.setText("Running  |  t = 0.0 s")
 
             self.timer.start()
         else:
             self.start_button.setText("Start")
             self.timer.stop()
             self._set_inputs_enabled(True)
+            if "Equilibrium" not in self.status_label.text():
+                current_t = round(self.counter * self.dt, 1)
+                self.status_label.setText(f"Stopped  |  t = {current_t} s")
 
     def on_timer_tick(self) -> None:
         if self.body_1 is None or self.body_2 is None:
             return
 
         sigma = self.conductivity_spinbox.value()
+        p1 = self.left_heater.value()
+        p2 = self.right_heater.value()
+
         t1 = self.body_1.temperature
         t2 = self.body_2.temperature
 
         i1 = sigma * (t2 - t1)
         i2 = sigma * (t1 - t2)
 
-        delta_q1 = i1 * self.dt
-        delta_q2 = i2 * self.dt
+        delta_q1 = (i1 + p1) * self.dt
+        delta_q2 = (i2 + p2) * self.dt
 
-        new_t1 = self.body_1.add_heat(delta_q1)
-        new_t2 = self.body_2.add_heat(delta_q2)
+        new_t1 = max(0.0, min(200.0, self.body_1.add_heat(delta_q1)))
+        new_t2 = max(0.0, min(200.0, self.body_2.add_heat(delta_q2)))
+        self.body_1.temperature = new_t1
+        self.body_2.temperature = new_t2
 
         self.counter += 1
         current_time = round(self.counter * self.dt, 2)
@@ -297,6 +369,17 @@ class HeatTransfer(QWidget):
             self.right_body,
             new_t2,
         )
+        self._update_connector_gradient()
+        self.status_label.setText(f"Running  |  t = {current_time:.1f} s")
+
+        if (
+            self.auto_stop_checkbox.isChecked()
+            and p1 == 0.0
+            and p2 == 0.0
+            and abs(new_t1 - new_t2) < 0.05
+        ):
+            self.status_label.setText(f"Equilibrium  |  t = {current_time:.1f} s")
+            self.start_button.setChecked(False)
 
     def _update_body_ui(
         self,
@@ -319,13 +402,27 @@ class HeatTransfer(QWidget):
     def _update_body_color(body_frame: QFrame, temp: float) -> None:
         ratio = max(0.0, min(1.0, temp / 200.0))
         red = int(ratio * 255)
+        highlight = min(255, red + 45)
         body_frame.setStyleSheet(
-            f"background-color: rgb({red}, 0, 0); border-radius: 12px;"
+            f"background: qlineargradient(x1:0, y1:0, x2:1, y2:1, "
+            f"stop:0 rgb({highlight}, 20, 20), stop:1 rgb({red}, 0, 0)); "
+            f"border-radius: 14px; border: 1px solid #374151;"
+        )
+
+    def _update_connector_gradient(self) -> None:
+        r1 = int(max(0.0, min(1.0, self.left_exact_temp.value() / 200.0)) * 255)
+        r2 = int(max(0.0, min(1.0, self.right_exact_temp.value() / 200.0)) * 255)
+        self.connector.setStyleSheet(
+            f"background: qlineargradient(x1:0, y1:0, x2:1, y2:0, "
+            f"stop:0 rgb({r1}, 40, 40), stop:1 rgb({r2}, 40, 40)); "
+            f"border-radius: 5px;"
         )
 
     def _set_inputs_enabled(self, enabled: bool) -> None:
         self.left_slider.setEnabled(enabled)
         self.right_slider.setEnabled(enabled)
+        self.left_material.setEnabled(enabled)
+        self.right_material.setEnabled(enabled)
         self.left_mass.setEnabled(enabled)
         self.right_mass.setEnabled(enabled)
         self.left_heat_capacity.setEnabled(enabled)

@@ -1,6 +1,6 @@
 QWidget {
-    background-color: #f3f4f6;
-    color: #111827;
+    background-color: #f1f5f9;
+    color: #0f172a;
     font-family: "Segoe UI", Arial, sans-serif;
     font-size: 13px;
 }
@@ -8,23 +8,34 @@ QWidget {
 QLabel {
     background-color: transparent;
     font-weight: 600;
-    color: #111827;
+    color: #1e293b;
+}
+
+QLabel#statusLabel {
+    background-color: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-radius: 12px;
+    padding: 4px 12px;
+    color: #1d4ed8;
+    font-weight: 700;
+    font-size: 12px;
 }
 
 QFrame#body {
     background-color: rgb(0, 0, 0);
-    border-radius: 12px;
+    border-radius: 14px;
+    border: 1px solid #374151;
 }
 
 QFrame#connector {
     background-color: #c5c9d0;
-    border-radius: 4px;
+    border-radius: 5px;
 }
 
 QDoubleSpinBox,
 QSpinBox {
     background-color: #ffffff;
-    color: #111827;
+    color: #0f172a;
     font-weight: 500;
 }
 
@@ -34,18 +45,26 @@ QSpinBox#readonlyBox {
     color: #334155;
 }
 
+QCheckBox {
+    background-color: transparent;
+    font-weight: 600;
+    color: #1e293b;
+    spacing: 6px;
+}
+
 QPushButton {
     background-color: #ffffff;
     border: 1px solid #94a3b8;
-    border-radius: 6px;
-    padding: 7px 18px;
-    font-weight: 600;
-    color: #111827;
-    min-width: 115px;
+    border-radius: 8px;
+    padding: 8px 20px;
+    font-weight: 700;
+    color: #0f172a;
+    min-width: 130px;
 }
 
 QPushButton:hover {
     background-color: #e2e8f0;
+    border-color: #64748b;
 }
 
 QPushButton:pressed,
@@ -59,24 +78,24 @@ QComboBox {
     background-color: #ffffff;
     border: 1px solid #94a3b8;
     border-radius: 6px;
-    padding: 5px 10px;
-    color: #111827;
+    padding: 4px 8px;
+    color: #0f172a;
 }
 
 QSlider::groove:vertical {
-    background: #cbd5e1;
+    background-color: #cbd5e1;
     width: 6px;
     border-radius: 3px;
 }
 
 QSlider::handle:vertical {
-    background: #4338ca;
-    height: 16px;
-    width: 16px;
-    margin: 0 -5px;
-    border-radius: 8px;
+    background-color: #4f46e5;
+    height: 18px;
+    width: 18px;
+    margin: 0 -6px;
+    border-radius: 9px;
 }
 
 QSlider::handle:vertical:disabled {
-    background: #9ca3af;
+    background-color: #9ca3af;
 }
