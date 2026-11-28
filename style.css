@@ -1,5 +1,6 @@
 QFrame#body {
     background-color: black;
+    border-radius: 12px;
 }
 
 QFrame#connector {
@@ -12,5 +13,20 @@ QDoubleSpinBox[readOnly="true"] {
 }
 
 QPushButton {
-    min-width: 76px;
+    min-width: 110px;
+    max-width: 110px;
+}
+
+QSlider::groove:vertical {
+    width: 10px;
+    border-radius: 6px;
+    background-color: lightgray;
+}
+
+QSlider::handle:vertical {
+    width: 20px;
+    height: 20px;
+    margin: 0 -5px;
+    background-color: rgb(73, 73, 168);
+    border-radius: 10px;
 }

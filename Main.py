@@ -27,10 +27,9 @@ class HeatTransfer(QWidget):
         self.setWindowTitle("Heat Transfer")
 
         layout = QGridLayout(self)
-        layout.setContentsMargins(24, 20, 24, 20)
-        layout.setHorizontalSpacing(12)
+        layout.setContentsMargins(10, 20, 10, 20)
+        layout.setHorizontalSpacing(0)
         layout.setVerticalSpacing(18)
-        layout.setColumnStretch(0, 1)
         layout.setColumnStretch(2, 1)
 
         conductivity_label = QLabel("Conductivity")
@@ -38,12 +37,14 @@ class HeatTransfer(QWidget):
             minimum=0.01, maximum=1_000_000, value=1.00, suffix=" J/s°C"
         )
         conductivity_layout = QVBoxLayout()
-        conductivity_layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        conductivity_layout.setContentsMargins(0, 0, 0, 0)
+        conductivity_layout.setSpacing(4)
+        conductivity_layout.addStretch (1)
         conductivity_layout.addWidget(
             conductivity_label, alignment=Qt.AlignmentFlag.AlignCenter
         )
-        conductivity_layout.addWidget(self.conductivity_spinbox)
-        layout.addLayout(conductivity_layout, 0, 1)
+        conductivity_layout.addWidget(self.conductivity_spinbox, alignment=Qt.AlignmentFlag.AlignCenter)
+        conductivity_layout.addSpacing(8)
 
         self.left_slider = self._slider()
         self.right_slider = self._slider()
@@ -60,30 +61,20 @@ class HeatTransfer(QWidget):
             minimum=0, maximum=200, value=0, suffix=" °C", read_only=True
         )
 
-        left_body_layout = QHBoxLayout()
-        left_body_layout.setSpacing(0)
-        left_body_layout.setAlignment(Qt.AlignmentFlag.AlignRight)
-        left_body_layout.addWidget(self.left_slider)
-        left_body_layout.addWidget(self._body_rectangle())
+        self.left_body = self._body_rectangle ()
+        self.right_body = self._body_rectangle ()
 
-        right_body_layout = QHBoxLayout()
-        right_body_layout.setSpacing(0)
-        right_body_layout.setAlignment(Qt.AlignmentFlag.AlignLeft)
-        right_body_layout.addWidget(self._body_rectangle())
-        right_body_layout.addWidget(self.right_slider)
-
-        layout.addLayout(left_body_layout, 1, 0)
-        layout.addLayout(right_body_layout, 1, 2)
+        layout.addWidget(self.left_slider, 1, 0, alignment=Qt.AlignmentFlag.AlignRight)
+        layout.addWidget(self.left_body, 1, 1)
+        layout.addWidget(self.right_body, 1, 4)
+        layout.addWidget(self.right_slider, 1, 5, alignment=Qt.AlignmentFlag.AlignLeft)
 
         connector = QFrame()
         connector.setObjectName("connector")
-        connector.setFixedSize(145, 14)
-        connector_layout = QHBoxLayout()
-        connector_layout.setContentsMargins(0, 0, 0, 0)
-        connector_layout.addWidget(
-            connector, alignment=Qt.AlignmentFlag.AlignCenter
-        )
-        layout.addLayout(connector_layout, 1, 1)
+        connector.setFixedHeight(26)
+        conductivity_layout.addWidget(connector)
+        conductivity_layout.addStretch (2)
+        layout.addLayout(conductivity_layout, 1, 2, 1, 2)
 
         left_values = self._values_layout(
             self.left_slider_temp,
@@ -95,8 +86,8 @@ class HeatTransfer(QWidget):
             self.right_exact_temp,
             "right",
         )
-        layout.addLayout(left_values, 2, 0)
-        layout.addLayout(right_values, 2, 2)
+        layout.addLayout(left_values, 2, 0, 1, 2)
+        layout.addLayout(right_values, 2, 3, 1, 2)
 
         self.start_button = QPushButton("Start")
         self.start_button.setCheckable(True)
@@ -104,12 +95,11 @@ class HeatTransfer(QWidget):
         self.about_button = QPushButton("About")
 
         buttons_layout = QVBoxLayout()
-        buttons_layout.setSpacing(6)
-        buttons_layout.setAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignHCenter)
+        buttons_layout.setSpacing(10)
         buttons_layout.addWidget(self.start_button)
         buttons_layout.addWidget(self.graphs_button)
         buttons_layout.addWidget(self.about_button)
-        layout.addLayout(buttons_layout, 2, 1)
+        layout.addLayout(buttons_layout, 2, 2, alignment=Qt.AlignmentFlag.AlignCenter)
 
         self.left_slider.valueChanged.connect(self._sync_left_temperature)
         self.left_slider.valueChanged.connect(self.on_left_slider_changed)
@@ -118,6 +108,7 @@ class HeatTransfer(QWidget):
         self.start_button.toggled.connect(self.on_start_toggled)
         self.graphs_button.clicked.connect(self.on_graphs_clicked)
         self.about_button.clicked.connect(self.on_about_clicked)
+
 
     @staticmethod
     def _slider() -> QSlider:
@@ -131,7 +122,7 @@ class HeatTransfer(QWidget):
     def _body_rectangle() -> QFrame:
         body = QFrame()
         body.setObjectName("body")
-        body.setFixedSize(72, 220)
+        body.setFixedSize(145, 220)
         return body
 
     @staticmethod
@@ -208,21 +199,20 @@ class HeatTransfer(QWidget):
         self.right_slider_temp.setValue(value)
         self.right_exact_temp.setValue(float(value))
 
-    def on_left_slider_changed(self) -> None:
+    def on_left_slider_changed(self, value: int) -> None:
         pass
 
-    def on_right_slider_changed(self) -> None:
+    def on_right_slider_changed(self, value: int) -> None:
         pass
 
-    def on_start_toggled(self) -> None:
+    def on_start_toggled(self, checked: bool) -> None:
         pass
 
     def on_graphs_clicked(self) -> None:
         pass
 
     def on_about_clicked(self) -> None:
-        pass
-
+         pass
 
 if __name__ == "__main__":
     app = QApplication(sys.argv)
