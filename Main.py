@@ -3,8 +3,9 @@ import sys
 
 from About import AboutWindow
 from Graph import GraphWindow
+from Body import Body
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import (
     QApplication,
     QAbstractSpinBox,
@@ -24,8 +25,20 @@ class HeatTransfer(QWidget):
     def __init__(self) -> None:
         super().__init__()
         self.setupUI()
-        self.graph_window: GraphWindow | None = None
-        self.about_window: AboutWindow | None = None
+        self.graph_window: GraphWindow = None 
+        self.about_window: AboutWindow = None
+
+        self.dt = 0.1
+        self.elapsed_time = 0.0
+        self.left_body_1: Body = None
+        self.right_body_2:Body= None
+        self.time_history: list [float]= []
+        self.left_temp_history: list[float] = []
+        self.right_temp_history: list[float] = []
+
+        self.timer = QTimer(self)
+        self.timer.setInterval(int(self.dt * 1000))
+        self.timer.timeout.connect(self.on_timer_tick)
 
     def setupUI(self) -> None:
         self.setWindowTitle("Heat Transfer")
@@ -204,13 +217,66 @@ class HeatTransfer(QWidget):
         self.right_exact_temp.setValue(float(value))
 
     def on_left_slider_changed(self, value: int) -> None:
-        pass
+        self._update_body_color(self.left_body, float(value))
 
     def on_right_slider_changed(self, value: int) -> None:
-        pass
+        self._update_body_color(self.right_body, float(value))
 
     def on_start_toggled(self, checked: bool) -> None:
-        pass
+        if checked:
+            self.start_button.setText("Stop")
+            self._set_inputs_enabled(False)
+
+            time1 = self.left_exact_temp.value()
+            time2 = self.right_exact_temp.value()
+            mass1 = self.left_mass.value()
+            mass2 = self.left_mass.value()
+            capacity1 = self.left_heat_capacity.value()
+            capacity2 = self.right_heat_capacity.value()
+
+            self.left_body_1 = Body(mass1, capacity1, time1)
+            self.left_body_2 = Body(mass2, capacity2, time2)
+
+            self.elapsed_time = 0.0
+            self.time_history = [0.0]
+            self.left_temp_history = [time1]
+            self.right_temp_history = [time2]
+
+            self.timer.start()
+        else:
+            self.start_button.setText("Start")
+            self.timer.stop()
+            self._set_inputs_enabled(True)
+
+    def on_timer_tick(self):
+        if self.left_body_obj is None or self.right_body_obj is None:
+            return
+
+        k = self.conductivity_spinbox.value()
+        time1 = self.left_body_obj.temperature
+        time2 = self.right_body_obj.temperature
+
+        delta_q = k * (time1 - time2) * self.dt
+        new_time1 = self.left_body_1.add_heat(-delta_q)
+        new_time2 = self.right_body_2.add_heat(delta_q)
+
+        self.elapsed_time = round(self.elapsed_time + self.dt, 2)
+        self.time_history.append(self.elapsed_time)
+        self.left_temp_history.append(new_time1)
+        self.right_temp_history.append(new_time2)
+
+        self._update_body_ui(self.left_slider, self.left_slider_temp, self.left_exact_temp, self.left_body, new_time1)
+        self._update_body_ui(self.right_slider, self.right_slider_temp, self.right_exact_temp, self.right_body, new_time2)
+
+    def _update_body_ui(self, slider: QSlider,slider_temp: QSpinBox,exact_temp: QDoubleSpinBox,body_frame: QFrame,temp: float,):
+        clamped_int = max(0, min(200, round(temp)))
+        slider.blockSignals(True)
+        slider.setValue(clamped_int)
+        slider.blockSignals(False)
+
+        slider_temp.setValue(clamped_int)
+        exact_temp.setValue(temp)
+        self._update_body_color(body_frame, temp)
 
     def on_graphs_clicked(self) -> None:
         if self.graph_window is None:
@@ -223,6 +289,22 @@ class HeatTransfer(QWidget):
             self.about_window = AboutWindow()
         self.about_window.show()
         self.about_window.raise_()
+
+    @staticmethod
+    def _update_body_color(body_frame: QFrame, temp: float):
+        ratio = max(0.0, min(1.0, temp / 200.0))
+        red = int(ratio * 255)
+        body_frame.setStyleSheet(f"background-color: rgb({red}, 0, 0); border-radius: 12px;")
+
+    def _set_inputs_enabled(self, enabled: bool):
+        self.left_slider.setEnabled(enabled)
+        self.right_slider.setEnabled(enabled)
+        self.left_mass.setEnabled(enabled)
+        self.right_mass.setEnabled(enabled)
+        self.left_heat_capacity.setEnabled(enabled)
+        self.right_heat_capacity.setEnabled(enabled)
+        self.conductivity_spinbox.setEnabled(enabled)
+
 
 if __name__ == "__main__":
     app = QApplication(sys.argv)
