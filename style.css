@@ -1,0 +1,16 @@
+QFrame#body {
+    background-color: black;
+}
+
+QFrame#connector {
+    background-color: lightgray;
+}
+
+QSpinBox[readOnly="true"],
+QDoubleSpinBox[readOnly="true"] {
+    background-color: lightgray;
+}
+
+QPushButton {
+    min-width: 76px;
+}
